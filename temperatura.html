@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temperatura PC</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #ffffff; --text: #1c1f24; --muted: #6b7280; --line: #e3e6ea;
+    --ok: #16a34a; --warn: #d97706; --hot: #dc2626; --accent: #2563eb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1115; --card: #181b21; --text: #e8eaed; --muted: #9aa0a6; --line: #2a2e36;
+      --ok: #22c55e; --warn: #f59e0b; --hot: #ef4444; --accent: #60a5fa;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1115; --card: #181b21; --text: #e8eaed; --muted: #9aa0a6; --line: #2a2e36;
+    --ok: #22c55e; --warn: #f59e0b; --hot: #ef4444; --accent: #60a5fa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 22px; margin: 0; }
+  .estado { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .punto { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .punto.vivo { background: var(--ok); }
+  .punto.error { background: var(--hot); }
+
+  .hero { margin-top: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 20px; display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: center; }
+  .hero .etiqueta { color: var(--muted); font-size: 13px; }
+  .hero .valor { font-size: 56px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+  .hero .rango { color: var(--muted); font-size: 13px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .grafico { width: 100%; height: 110px; display: block; }
+  @media (max-width: 600px) { .hero { grid-template-columns: 1fr; } }
+
+  h2 { font-size: 14px; font-weight: 600; color: var(--muted); margin: 28px 0 10px;
+    text-transform: uppercase; letter-spacing: .04em; }
+  .grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .sensor { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .sensor .nombre { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sensor .temp { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .barra { height: 5px; border-radius: 3px; background: var(--line); margin-top: 8px; overflow: hidden; }
+  .barra > div { height: 100%; border-radius: 3px; transition: width .4s; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .hot { color: var(--hot); }
+  .bg-ok { background: var(--ok); } .bg-warn { background: var(--warn); } .bg-hot { background: var(--hot); }
+
+  .aviso { margin-top: 20px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--warn);
+    border-radius: 10px; padding: 16px 18px; }
+  .aviso h3 { margin: 0 0 8px; font-size: 16px; }
+  .aviso ol { margin: 0; padding-left: 20px; }
+  .aviso li { margin: 4px 0; }
+  .aviso a { color: var(--accent); }
+  code { background: var(--bg); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Temperatura de la PC</h1>
+    <div class="estado"><span class="punto" id="punto"></span><span id="estado">Conectando…</span></div>
+  </header>
+
+  <section class="aviso" id="aviso" hidden>
+    <h3>No se pueden leer los sensores</h3>
+    <p style="margin:0 0 8px">Windows no da acceso directo a la temperatura del procesador, así que esta página usa
+      <strong>LibreHardwareMonitor</strong> (gratis y de código abierto) para leerla.</p>
+    <ol>
+      <li>Descargalo de <a href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases" target="_blank" rel="noopener">github.com/LibreHardwareMonitor</a> y descomprimilo.</li>
+      <li>Abrí <code>LibreHardwareMonitor.exe</code> <strong>como administrador</strong>.</li>
+      <li>En el menú <em>Options → Remote Web Server → Run</em> (puerto <code>8085</code>).</li>
+      <li>Esta página se actualiza sola en cuanto los datos estén disponibles.</li>
+    </ol>
+  </section>
+
+  <section class="hero" id="hero" hidden>
+    <div>
+      <div class="etiqueta" id="heroNombre">CPU</div>
+      <div class="valor" id="heroValor">--</div>
+      <div class="rango" id="heroRango"></div>
+    </div>
+    <svg class="grafico" id="grafico" viewBox="0 0 600 110" preserveAspectRatio="none" aria-label="Historial de los últimos 5 minutos"></svg>
+  </section>
+
+  <div id="grupos"></div>
+</main>
+
+<script>
+const INTERVALO = 2000;
+const HISTORIAL = 150; // 5 minutos a 2 s
+const hist = [];
+let minVisto = Infinity, maxVisto = -Infinity;
+
+function nivel(t) { return t >= 85 ? "hot" : t >= 70 ? "warn" : "ok"; }
+
+function numero(v) {
+  if (typeof v !== "string") return NaN;
+  return parseFloat(v.replace(",", "."));
+}
+
+// Recorre el árbol de LibreHardwareMonitor y agrupa temperaturas por componente
+// Estructura: Sensor > PC > Componente > Categoría (Temperatures) > Sensor
+function extraer(nodo, salida, ruta = []) {
+  const hijos = nodo.Children || [];
+  const esTemp = (nodo.Type === "Temperature") || (typeof nodo.Value === "string" && /°C/.test(nodo.Value));
+  if (!hijos.length && esTemp) {
+    const t = numero(nodo.Value);
+    const componente = ruta[ruta.length - 2] || "Otros";
+    if (!isNaN(t) && t > 0) (salida[componente] ||= []).push({ nombre: nodo.Text, t });
+    return;
+  }
+  for (const h of hijos) extraer(h, salida, [...ruta, nodo.Text]);
+}
+
+function elegirPrincipal(grupos) {
+  const orden = [/tctl|tdie/i, /package/i, /core.*average|core max/i, /cpu/i];
+  const cpu = Object.keys(grupos).find(k => /ryzen|intel|core|cpu|amd.*processor/i.test(k) && !/radeon|graphics|gpu/i.test(k));
+  const lista = cpu ? grupos[cpu].map(s => ({ ...s, comp: cpu })) : [];
+  for (const re of orden) { const s = lista.find(x => re.test(x.nombre)); if (s) return s; }
+  if (lista[0]) return lista[0];
+  const todos = Object.entries(grupos).flatMap(([c, l]) => l.map(s => ({ ...s, comp: c })));
+  return todos.sort((a, b) => b.t - a.t)[0];
+}
+
+function dibujarGrafico() {
+  const svg = document.getElementById("grafico");
+  if (hist.length < 2) { svg.innerHTML = ""; return; }
+  const lo = Math.floor(Math.min(...hist) - 3), hi = Math.ceil(Math.max(...hist) + 3);
+  const x = i => (i / (HISTORIAL - 1)) * 600;
+  const y = v => 105 - ((v - lo) / (hi - lo)) * 100;
+  const off = HISTORIAL - hist.length;
+  const pts = hist.map((v, i) => `${x(i + off).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const ult = hist[hist.length - 1];
+  const color = `var(--${nivel(ult)})`;
+  svg.innerHTML =
+    `<polygon points="${x(off)},110 ${pts} 600,110" fill="${color}" opacity=".12"/>` +
+    `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/>` +
+    `<text x="4" y="12" font-size="11" fill="var(--muted)">${hi}°</text>` +
+    `<text x="4" y="106" font-size="11" fill="var(--muted)">${lo}°</text>`;
+}
+
+function render(grupos) {
+  const cont = document.getElementById("grupos");
+  cont.innerHTML = "";
+  for (const [comp, sensores] of Object.entries(grupos)) {
+    const h = document.createElement("h2"); h.textContent = comp; cont.appendChild(h);
+    const g = document.createElement("div"); g.className = "grilla";
+    for (const s of sensores) {
+      const n = nivel(s.t);
+      const d = document.createElement("div"); d.className = "sensor";
+      d.innerHTML = `<div class="nombre"></div><div class="temp ${n}">${s.t.toFixed(1)} °C</div>
+        <div class="barra"><div class="bg-${n}" style="width:${Math.min(100, s.t)}%"></div></div>`;
+      d.querySelector(".nombre").textContent = s.nombre;
+      d.querySelector(".nombre").title = s.nombre;
+      g.appendChild(d);
+    }
+    cont.appendChild(g);
+  }
+
+  const p = elegirPrincipal(grupos);
+  if (p) {
+    hist.push(p.t); if (hist.length > HISTORIAL) hist.shift();
+    minVisto = Math.min(minVisto, p.t); maxVisto = Math.max(maxVisto, p.t);
+    document.getElementById("heroNombre").textContent = `${p.comp} · ${p.nombre}`;
+    const v = document.getElementById("heroValor");
+    v.textContent = `${p.t.toFixed(1)} °C`; v.className = `valor ${nivel(p.t)}`;
+    document.getElementById("heroRango").textContent = `Mín ${minVisto.toFixed(1)} °C · Máx ${maxVisto.toFixed(1)} °C (desde que abriste la página)`;
+    dibujarGrafico();
+  }
+}
+
+async function actualizar() {
+  const punto = document.getElementById("punto"), estado = document.getElementById("estado");
+  try {
+    const r = await fetch("/api", { cache: "no-store" });
+    if (!r.ok) throw new Error("sin datos");
+    const datos = await r.json();
+    const grupos = {}; extraer(datos, grupos);
+    if (!Object.keys(grupos).length) throw new Error("sin sensores");
+    document.getElementById("aviso").hidden = true;
+    document.getElementById("hero").hidden = false;
+    render(grupos);
+    punto.className = "punto vivo";
+    estado.textContent = "En vivo · " + new Date().toLocaleTimeString();
+  } catch (e) {
+    punto.className = "punto error";
+    estado.textContent = "Sin conexión con los sensores";
+    document.getElementById("aviso").hidden = false;
+  }
+}
+
+actualizar();
+setInterval(actualizar, INTERVALO);
+</script>
+</body>
+</html>
